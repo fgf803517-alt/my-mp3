@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MP3 无后缀原地转换与恢复器（完整版）</title>
+  <style>
+    :root {
+      --bg: #0c0f14;
+      --panel: #141922;
+      --panel-2: #1a212e;
+      --border: #2a3446;
+      --text: #e6edf7;
+      --muted: #93a2b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 10px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .wrap {
+      max-width: 1060px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: #222c3d;
+    }
+
+    button.primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: #0369a1;
+    }
+
+    button.success {
+      background: #15803d;
+      border-color: #22c55e;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .mode-tabs {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .mode-tabs button {
+      border: none;
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 6px;
+    }
+
+    .mode-tabs button.active {
+      background: var(--panel-2);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .opts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    label.chk {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .dir-path {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      flex: 1;
+      min-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stats {
+      display: flex;
+      gap: 16px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .stats strong { color: var(--text); }
+
+    .progress {
+      height: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .progress > div {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.2s;
+    }
+
+    .table-wrap {
+      max-height: 360px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      word-break: break-all;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--panel-2);
+      color: var(--muted);
+      font-weight: 600;
+      z-index: 1;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .tag.ok { color: #4ade80; border-color: #166534; }
+    .tag.warn { color: #fbbf24; border-color: #92400e; }
+    .tag.err { color: #f87171; border-color: #991b1b; }
+
+    .log {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      height: 160px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+
+    /* 全局右键菜单 */
+    #ctxMenu {
+      position: fixed;
+      display: none;
+      min-width: 180px;
+      background: var(--panel-2);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 4px;
+      z-index: 9999;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    #ctxMenu button {
+      width: 100%;
+      text-align: left;
+      border: none;
+      background: transparent;
+      border-radius: 6px;
+      padding: 7px 10px;
+    }
+
+    #ctxMenu button:hover {
+      background: #2b374d;
+    }
+
+    .hint-err {
+      color: #fca5a5;
+      background: #450a0a;
+      border: 1px solid #991b1b;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="header">
+        <div>
+          <h1>MP3 无后缀原地转换与恢复器（完整版）</h1>
+          <div class="sub">纯本地运行 · 不压缩 · 在选定的同一个 MP3 文件夹内直接去后缀或恢复补 .mp3</div>
+        </div>
+        <div class="mode-tabs" role="tablist">
+          <button id="tabStrip" class="active" data-mode="strip">去 .mp3（变无后缀）</button>
+          <button id="tabRestore" data-mode="restore">恢复（补 .mp3）</button>
+        </div>
+      </div>
+
+      <div id="browserWarn" class="hint-err" style="margin-top:12px;">
+        当前浏览器不支持 File System Access API（原地读写文件夹）。请使用桌面版 Chrome 或 Edge 打开本文件。
+      </div>
+
+      <div class="row" style="margin-top:12px;">
+        <button id="btnPickDir" class="primary">选择 MP3 文件夹（原地处理）</button>
+        <div id="dirLabel" class="dir-path">尚未选择文件夹</div>
+        <button id="btnRescan" disabled>重新扫描</button>
+        <button id="btnRun" class="success" disabled>开始原地转换</button>
+      </div>
+
+      <div class="opts">
+        <label class="chk">
+          <input type="checkbox" id="optDeleteOld" checked />
+          完成后删除原文件（安全：先写新文件并校验大小）
+        </label>
+        <label class="chk">
+          <input type="checkbox" id="optCleanTags" />
+          去后缀时顺便清理常见 [ID] / 【歌词】 标签
+        </label>
+        <label class="chk">
+          <input type="checkbox" id="optWriteManifest" checked />
+          在同目录写入/更新 manifest.json（用于精确恢复）
+        </label>
+        <label class="chk">
+          <input type="checkbox" id="optWriteTxt" />
+          在同目录生成 清单.txt 对照表
+        </label>
+      </div>
+
+      <div class="row" style="margin-top:12px; justify-content:space-between;">
+        <div class="stats">
+          <span>待处理：<strong id="statTotal">0</strong></span>
+          <span>已完成：<strong id="statDone">0</strong></span>
+          <span>跳过/失败：<strong id="statSkip">0</strong></span>
+        </div>
+      </div>
+      <div class="progress"><div id="bar"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <strong>文件预览队列（同一目录内原地操作）</strong>
+        <button id="btnClearLog">清空日志</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:36%;">当前文件名</th>
+              <th style="width:36%;">目标文件名</th>
+              <th style="width:12%;">大小</th>
+              <th style="width:16%;">状态</th>
+            </tr>
+          </thead>
+          <tbody id="tbody">
+            <tr><td colspan="4" style="color:var(--muted);">请选择包含 MP3 的文件夹开始扫描。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>运行日志</strong>
+      <div id="log" class="log" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <!-- 全局右键菜单 -->
+  <div id="ctxMenu">
+    <button id="ctxCopyName">复制选中行目标名</button>
+    <button id="ctxCopyLog">复制全部日志</button>
+    <button id="ctxRun">立即执行当前模式</button>
+    <button id="ctxRescan">重新扫描目录</button>
+  </div>
+
+  <script>
+    const SKIP_NAMES = new Set([
+      "manifest.json",
+      "清单.txt",
+      "desktop.ini",
+      "thumbs.db"
+    ]);
+
+    const TAG_PATTERNS = [
+      /\[[^\]]*\]/g,
+      /【[^】]*】/g,
+      /（[^）]*）/g,
+      /\([^)]*\)/g,
+      /無損音樂|FLAC|歌詞|LYRICS|HQ|高品質|mp3 download/gi
+    ];
+
+    let dirHandle = null;
+    let mode = "strip"; // 'strip' | 'restore'
+    let manifestMap = {}; // namelessName -> originalName
+    let queue = [];
+    let selectedTargetName = "";
+    let busy = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    function log(msg) {
+      const el = $("log");
+      const time = new Date().toTimeString().slice(0, 8);
+      el.textContent += `[${time}] ${msg}\n`;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function setProgress(done, total) {
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      $("bar").style.width = pct + "%";
+      $("statDone").textContent = done;
+    }
+
+    function formatSize(bytes) {
+      if (!bytes && bytes !== 0) return "-";
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    function cleanStem(stem) {
+      if (!$("optCleanTags").checked) return stem.trim();
+      let s = stem;
+      for (const re of TAG_PATTERNS) {
+        s = s.replace(re, " ");
+      }
+      s = s.replace(/\s*-\s*$/, "").replace(/\s{2,}/g, " ").replace(/^[\s\-_]+|[\s\-_]+$/g, "");
+      return s || stem.trim();
+    }
+
+    function isIgnored(name) {
+      const lower = name.toLowerCase();
+      if (SKIP_NAMES.has(lower)) return true;
+      if (lower.endsWith(".html") || lower.endsWith(".htm") || lower.endsWith(".crswap") || lower.endsWith(".tmp")) {
+        return true;
+      }
+      return false;
+    }
+
+    async function readManifestIfExists() {
+      manifestMap = {};
+      if (!dirHandle) return;
+      try {
+        const fh = await dirHandle.getFileHandle("manifest.json");
+        const file = await fh.getFile();
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if (parsed && typeof parsed.items === "object") {
+          manifestMap = parsed.items;
+          log(`已读取同目录 manifest.json（${Object.keys(manifestMap).length} 条映射）`);
+        }
+      } catch {
+        // 无 manifest.json 时走兜底逻辑
+      }
+    }
+
+    async function fileExists(name) {
+      try {
+        await dirHandle.getFileHandle(name);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function allocUniqueName(desired, currentName) {
+      if (desired === currentName) return desired;
+      if (!(await fileExists(desired))) return desired;
+      const dotIdx = desired.toLowerCase().endsWith(".mp3") ? desired.length - 4 : -1;
+      const base = dotIdx >= 0 ? desired.slice(0, dotIdx) : desired;
+      const ext = dotIdx >= 0 ? desired.slice(dotIdx) : "";
+      let i = 1;
+      while (true) {
+        const cand = `${base} (${i})${ext}`;
+        if (cand === currentName || !(await fileExists(cand))) return cand;
+        i++;
+      }
+    }
+
+    async function scanDir() {
+      if (!dirHandle) return;
+      queue = [];
+      await readManifestIfExists();
+
+      const files = [];
+      for await (const [name, handle] of dirHandle.entries()) {
+        if (handle.kind !== "file") continue;
+        if (isIgnored(name)) continue;
+        const file = await handle.getFile();
+        files.push({ name, handle, size: file.size });
+      }
+      files.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+
+      for (const f of files) {
+        const lower = f.name.toLowerCase();
+        if (mode === "strip") {
+          if (!lower.endsWith(".mp3")) continue;
+          const stem = cleanStem(f.name.slice(0, -4));
+          queue.push({
+            srcName: f.name,
+            targetName: stem || f.name,
+            size: f.size,
+            status: "待处理",
+            statusClass: ""
+          });
+        } else {
+          if (lower.endsWith(".mp3")) continue;
+          const mapped = manifestMap[f.name];
+          const targetName = mapped
+            ? (mapped.toLowerCase().endsWith(".mp3") ? mapped : mapped + ".mp3")
+            : f.name + ".mp3";
+          queue.push({
+            srcName: f.name,
+            targetName,
+            size: f.size,
+            status: mapped ? "待恢复(映射)" : "待恢复(补后缀)",
+            statusClass: ""
+          });
+        }
+      }
+
+      renderTable();
+      $("statTotal").textContent = queue.length;
+      $("statDone").textContent = 0;
+      $("statSkip").textContent = 0;
+      setProgress(0, queue.length);
+      $("btnRun").disabled = queue.length === 0 || busy;
+      log(`扫描完成：共 ${queue.length} 个文件待处理（模式：${mode === "strip" ? "去 .mp3" : "恢复补 .mp3"}）`);
+    }
+
+    function renderTable() {
+      const tbody = $("tbody");
+      if (!queue.length) {
+        tbody.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">当前模式下没有可处理的文件。</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = "";
+      for (const item of queue) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${escapeHtml(item.srcName)}</td>
+          <td>${escapeHtml(item.targetName)}</td>
+          <td>${formatSize(item.size)}</td>
+          <td><span class="tag ${item.statusClass}">${escapeHtml(item.status)}</span></td>
+        `;
+        tr.addEventListener("contextmenu", () => {
+          selectedTargetName = item.targetName;
+        });
+        tbody.appendChild(tr);
+      }
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    async function runInPlace() {
+      if (!dirHandle || !queue.length || busy) return;
+      busy = true;
+      $("btnRun").disabled = true;
+      $("btnPickDir").disabled = true;
+      $("btnRescan").disabled = true;
+
+      const deleteOld = $("optDeleteOld").checked;
+      const writeManifest = $("optWriteManifest").checked;
+      const writeTxt = $("optWriteTxt").checked;
+
+      let done = 0;
+      let skip = 0;
+      const nextManifest = { ...manifestMap };
+      const txtLines = [];
+
+      for (let i = 0; i < queue.length; i++) {
+        const item = queue[i];
+        try {
+          const srcHandle = await dirHandle.getFileHandle(item.srcName);
+          const srcFile = await srcHandle.getFile();
+          const finalName = await allocUniqueName(item.targetName, item.srcName);
+          item.targetName = finalName;
+
+          const dstHandle = await dirHandle.getFileHandle(finalName, { create: true });
+          const writable = await dstHandle.createWritable();
+          await writable.write(await srcFile.arrayBuffer());
+          await writable.close();
+
+          const dstFile = await dstHandle.getFile();
+          if (dstFile.size !== srcFile.size) {
+            throw new Error(`大小校验不一致 (${dstFile.size} != ${srcFile.size})`);
+          }
+
+          if (deleteOld && finalName !== item.srcName) {
+            await dirHandle.removeEntry(item.srcName);
+          }
+
+          if (mode === "strip") {
+            nextManifest[finalName] = item.srcName;
+            txtLines.push(`${finalName}\t<- ${item.srcName}`);
+          } else {
+            delete nextManifest[item.srcName];
+            txtLines.push(`${finalName}\t<- ${item.srcName}`);
+          }
+
+          item.status = "已完成";
+          item.statusClass = "ok";
+          done++;
+          log(`原地完成：${item.srcName} -> ${finalName}`);
+        } catch (err) {
+          item.status = "失败";
+          item.statusClass = "err";
+          skip++;
+          log(`失败：${item.srcName}（${err.message || err}）`);
+        }
+
+        setProgress(done, queue.length);
+        $("statSkip").textContent = skip;
+        renderTable();
+      }
+
+      if (writeManifest) {
+        try {
+          const mh = await dirHandle.getFileHandle("manifest.json", { create: true });
+          const mw = await mh.createWritable();
+          await mw.write(JSON.stringify({
+            updatedAt: new Date().toISOString(),
+            mode,
+            items: nextManifest
+          }, null, 2));
+          await mw.close();
+          log("已更新同目录 manifest.json");
+        } catch (err) {
+          log(`写入 manifest.json 失败：${err.message || err}`);
+        }
+      }
+
+      if (writeTxt && txtLines.length) {
+        try {
+          const th = await dirHandle.getFileHandle("清单.txt", { create: true });
+          const tw = await th.createWritable();
+          await tw.write(txtLines.join("\n") + "\n");
+          await tw.close();
+          log("已写入同目录 清单.txt");
+        } catch (err) {
+          log(`写入 清单.txt 失败：${err.message || err}`);
+        }
+      }
+
+      busy = false;
+      $("btnPickDir").disabled = false;
+      $("btnRescan").disabled = false;
+      $("btnRun").disabled = false;
+      log(`全部结束：成功 ${done} 个，失败 ${skip} 个。`);
+    }
+
+    // 初始化检测
+    if (!("showDirectoryPicker" in window)) {
+      $("browserWarn").style.display = "block";
+      $("btnPickDir").disabled = true;
+    }
+
+    $("btnPickDir").addEventListener("click", async () => {
+      try {
+        dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+        $("dirLabel").textContent = dirHandle.name + "（读写已授权）";
+        $("btnRescan").disabled = false;
+        log(`已选择目录：${dirHandle.name}`);
+        await scanDir();
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          log(`选择目录失败：${err.message || err}`);
+        }
+      }
+    });
+
+    $("btnRescan").addEventListener("click", scanDir);
+    $("btnRun").addEventListener("click", runInPlace);
+    $("btnClearLog").addEventListener("click", () => { $("log").textContent = ""; });
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      $("tabStrip").classList.toggle("active", mode === "strip");
+      $("tabRestore").classList.toggle("active", mode === "restore");
+      $("btnRun").textContent = mode === "strip" ? "开始原地转换" : "开始原地恢复";
+      if (dirHandle) scanDir();
+    }
+
+    $("tabStrip").addEventListener("click", () => setMode("strip"));
+    $("tabRestore").addEventListener("click", () => setMode("restore"));
+
+    // 全局右键菜单
+    const ctxMenu = $("ctxMenu");
+    document.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      ctxMenu.style.display = "block";
+      const x = Math.min(e.clientX, window.innerWidth - 200);
+      const y = Math.min(e.clientY, window.innerHeight - 150);
+      ctxMenu.style.left = x + "px";
+      ctxMenu.style.top = y + "px";
+    });
+    document.addEventListener("click", () => { ctxMenu.style.display = "none"; });
+
+    $("ctxCopyName").addEventListener("click", async () => {
+      if (!selectedTargetName) return;
+      await navigator.clipboard?.writeText(selectedTargetName);
+      log(`已复制目标名：${selectedTargetName}`);
+    });
+    $("ctxCopyLog").addEventListener("click", async () => {
+      await navigator.clipboard?.writeText($("log").textContent);
+      log("已复制全部日志");
+    });
+    $("ctxRun").addEventListener("click", runInPlace);
+    $("ctxRescan").addEventListener("click", scanDir);
+  </script>
+</body>
+</html>
